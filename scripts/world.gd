@@ -1,12 +1,15 @@
 extends Node3D
 
+var rng := RandomNumberGenerator.new()
 var ground_material: StandardMaterial3D
 var road_material: StandardMaterial3D
-var rng := RandomNumberGenerator.new()
+var building_material: StandardMaterial3D
+
+const TREE_SCENE := preload("res://assets/models/tree_small_02/tree_small_02.gltf")
+const TREE_TARGET := 65
 
 func _ready():
     rng.seed = 20261209
-
     create_environment()
     create_ground()
     create_roads()
@@ -14,27 +17,16 @@ func _ready():
     create_village()
     create_trees()
     create_player()
-
-    var day_night = Node.new()
-    day_night.set_script(load("res://scripts/day_night.gd"))
-    add_child(day_night)
-
-
-func make_material(color: Color, roughness := 0.85) -> StandardMaterial3D:
-    var mat = StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = roughness
-    return mat
-
+    create_day_night()
 
 func create_environment():
-    var world_env = WorldEnvironment.new()
-    var env = Environment.new()
+    var world_env := WorldEnvironment.new()
+    var env := Environment.new()
 
     env.background_mode = Environment.BG_SKY
 
-    var sky = Sky.new()
-    var sky_material = ProceduralSkyMaterial.new()
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
 
     sky_material.sky_top_color = Color(0.12, 0.3, 0.58)
     sky_material.sky_horizon_color = Color(0.65, 0.78, 0.9)
@@ -50,219 +42,134 @@ func create_environment():
     world_env.environment = env
     add_child(world_env)
 
-    var sun = DirectionalLight3D.new()
+    var sun := DirectionalLight3D.new()
+    sun.name = "Sun"
     sun.rotation_degrees = Vector3(-48, -30, 0)
     sun.light_energy = 1.2
     sun.shadow_enabled = true
     add_child(sun)
 
-
-func create_box(parent: Node3D, size: Vector3, pos: Vector3,
-        material: Material, solid := false) -> Node3D:
-
-    var body: Node3D
-
-    if solid:
-        body = StaticBody3D.new()
-    else:
-        body = Node3D.new()
-
-    body.position = pos
-    parent.add_child(body)
-
-    var mesh_instance = MeshInstance3D.new()
-    var mesh = BoxMesh.new()
-
-    mesh.size = size
-    mesh_instance.mesh = mesh
-    mesh_instance.material_override = material
-
-    body.add_child(mesh_instance)
-
-    if solid:
-        var collision = CollisionShape3D.new()
-        var shape = BoxShape3D.new()
-
-        shape.size = size
-        collision.shape = shape
-        body.add_child(collision)
-
-    return body
-
-
 func create_ground():
-    ground_material = make_material(Color(0.25, 0.38, 0.22))
+    var ground := MeshInstance3D.new()
+    var mesh := PlaneMesh.new()
+    mesh.size = Vector2(180, 180)
+    ground.mesh = mesh
 
-    create_box(
-        self,
-        Vector3(180, 1, 180),
-        Vector3(0, -0.5, 0),
-        ground_material,
-        true
-    )
-
+    ground_material = StandardMaterial3D.new()
+    ground_material.albedo_color = Color(0.22, 0.42, 0.20)
+    ground.material_override = ground_material
+    add_child(ground)
 
 func create_roads():
-    road_material = make_material(Color(0.16, 0.17, 0.18))
-    var line_material = make_material(Color(0.9, 0.82, 0.35))
+    road_material = StandardMaterial3D.new()
+    road_material.albedo_color = Color(0.16, 0.16, 0.17)
 
-    create_box(
-        self,
-        Vector3(8, 0.08, 150),
-        Vector3(0, 0.04, 0),
-        road_material
-    )
+    make_road(Vector3(0, 0.03, 0), Vector3(8, 0.12, 180))
+    make_road(Vector3(0, 0.04, 0), Vector3(180, 0.12, 8))
 
-    create_box(
-        self,
-        Vector3(150, 0.08, 8),
-        Vector3(0, 0.05, 0),
-        road_material
-    )
-
-    for z in range(-65, 70, 10):
-        create_box(
-            self,
-            Vector3(0.16, 0.02, 4),
-            Vector3(0, 0.09, z),
-            line_material
-        )
-
-
-func create_building(pos: Vector3, size: Vector3, color: Color):
-    var material = make_material(color)
-
-    create_box(
-        self,
-        size,
-        pos + Vector3(0, size.y / 2, 0),
-        material,
-        true
-    )
-
-    var roof_material = make_material(Color(0.22, 0.19, 0.17))
-
-    create_box(
-        self,
-        Vector3(size.x + 0.5, 0.35, size.z + 0.5),
-        pos + Vector3(0, size.y + 0.15, 0),
-        roof_material
-    )
-
+func make_road(pos: Vector3, dimensions: Vector3):
+    var road := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    road.mesh = mesh
+    road.position = pos
+    road.material_override = road_material
+    add_child(road)
 
 func create_city():
-    var colors = [
-        Color(0.65, 0.67, 0.7),
-        Color(0.78, 0.72, 0.61),
-        Color(0.58, 0.64, 0.7),
-        Color(0.72, 0.65, 0.58)
-    ]
+    building_material = StandardMaterial3D.new()
+    building_material.albedo_color = Color(0.55, 0.58, 0.62)
 
-    for i in range(4):
-        for j in range(3):
-            var x = -34.0 + i * 10.0
-            var z = -25.0 + j * 13.0
-            var height = 7.0 + float((i * 3 + j) % 4) * 3.0
-
-            create_building(
-                Vector3(x, 0, z),
-                Vector3(7, height, 8),
-                colors[(i + j) % colors.size()]
-            )
-
+    for x in range(-34, -3, 10):
+        for z in range(-25, 2, 10):
+            make_building(Vector3(x, 0, z), Vector3(7, rng.randf_range(8, 20), 7))
 
 func create_village():
-    var colors = [
-        Color(0.78, 0.66, 0.48),
-        Color(0.72, 0.72, 0.58),
-        Color(0.65, 0.57, 0.46)
-    ]
+    var village_material := StandardMaterial3D.new()
+    village_material.albedo_color = Color(0.65, 0.48, 0.30)
 
-    for i in range(4):
-        for j in range(3):
-            var x = 28.0 + i * 12.0
-            var z = -27.0 + j * 18.0
+    for x in range(28, 65, 12):
+        for z in range(-27, 10, 12):
+            var height := rng.randf_range(4, 6)
+            var house := MeshInstance3D.new()
+            var mesh := BoxMesh.new()
+            mesh.size = Vector3(7, height, 7)
+            house.mesh = mesh
+            house.position = Vector3(x, height / 2.0, z)
+            house.material_override = village_material
+            add_child(house)
 
-            create_building(
-                Vector3(x, 0, z),
-                Vector3(7, 4.2, 7),
-                colors[(i + j) % colors.size()]
-            )
-
+func make_building(pos: Vector3, dimensions: Vector3):
+    var building := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    building.mesh = mesh
+    building.position = pos + Vector3(0, dimensions.y / 2.0, 0)
+    building.material_override = building_material
+    add_child(building)
 
 func is_tree_position_clear(x: float, z: float) -> bool:
-
-    # Keep roads clear.
-    if abs(x) < 5.5 or abs(z) < 5.5:
+    if abs(x) < 7 or abs(z) < 7:
         return false
 
-    # Keep player spawn clear.
-    if Vector2(x, z).distance_to(Vector2(0, 30)) < 9.0:
+    if x > -42 and x < 5 and z > -32 and z < 8:
         return false
 
-    # Avoid city buildings.
-    for i in range(4):
-        for j in range(3):
-            var bx = -34.0 + i * 10.0
-            var bz = -25.0 + j * 13.0
+    if x > 21 and x < 72 and z > -34 and z < 17:
+        return false
 
-            if abs(x - bx) < 5.5 and abs(z - bz) < 6.0:
-                return false
-
-    # Avoid village buildings.
-    for i in range(4):
-        for j in range(3):
-            var bx = 28.0 + i * 12.0
-            var bz = -27.0 + j * 18.0
-
-            if abs(x - bx) < 5.5 and abs(z - bz) < 5.5:
-                return false
+    if Vector2(x, z).distance_to(Vector2(0, 30)) < 10:
+        return false
 
     return true
 
-
 func create_trees():
+    var generated := 0
+    var attempts := 0
 
-    var tree_scene = load(
-        "res://assets/models/tree_small_02/tree_small_02.gltf"
-    )
-
-    if not tree_scene is PackedScene:
-        push_error("Tree model failed to load!")
-        return
-
-    var tree_count = 0
-    var attempts = 0
-    var target_count = 65
-
-    while tree_count < target_count and attempts < 500:
+    while generated < TREE_TARGET and attempts < 1000:
         attempts += 1
 
-        var x = rng.randf_range(-82.0, 82.0)
-        var z = rng.randf_range(-82.0, 82.0)
+        var x := rng.randf_range(-85, 85)
+        var z := rng.randf_range(-85, 85)
 
         if not is_tree_position_clear(x, z):
             continue
 
-        var tree = tree_scene.instantiate()
-
-        tree.position = Vector3(x, 0.03, z)
-        tree.rotation_degrees.y = rng.randf_range(0.0, 360.0)
-
-        var scale_value = rng.randf_range(0.85, 1.25)
-        tree.scale = Vector3.ONE * scale_value
+        var tree := TREE_SCENE.instantiate() as Node3D
+        if tree == null:
+            continue
 
         add_child(tree)
-        tree_count += 1
+        tree.position = Vector3(x, 0, z)
+        tree.rotation.y = rng.randf_range(0.0, TAU)
 
-    print("Real trees generated: ", tree_count)
+        var scale_value := rng.randf_range(0.85, 1.25)
+        tree.scale = Vector3.ONE * scale_value
 
+        generated += 1
+
+    print("Open World: ", generated, " real trees generated.")
 
 func create_player():
     var player_script = load("res://scripts/player.gd")
+    if player_script == null:
+        push_error("Player script not found!")
+        return
 
-    var player = CharacterBody3D.new()
+    var player := CharacterBody3D.new()
+    player.name = "Player"
     player.set_script(player_script)
     player.position = Vector3(0, 1.1, 30)
-
     add_child(player)
+
+func create_day_night():
+    var day_night_script = load("res://scripts/day_night.gd")
+    if day_night_script == null:
+        push_error("Day night script not found!")
+        return
+
+    var day_night := Node.new()
+    day_night.name = "DayNight"
+    day_night.set_script(day_night_script)
+    add_child(day_night)
