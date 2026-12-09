@@ -17,6 +17,8 @@ func _ready():
     create_city()
     create_village()
     create_trees()
+    create_vegetation()
+    create_rocks()
     create_player()
     create_day_night()
 
@@ -96,12 +98,18 @@ func create_ground():
             var p01 := Vector3(x0, terrain_height(x0, z1), z1)
             var p11 := Vector3(x1, terrain_height(x1, z1), z1)
 
+            surface.set_uv(Vector2(p00.x / 12.0, p00.z / 12.0))
             surface.add_vertex(p00)
+            surface.set_uv(Vector2(p01.x / 12.0, p01.z / 12.0))
             surface.add_vertex(p01)
+            surface.set_uv(Vector2(p10.x / 12.0, p10.z / 12.0))
             surface.add_vertex(p10)
 
+            surface.set_uv(Vector2(p10.x / 12.0, p10.z / 12.0))
             surface.add_vertex(p10)
+            surface.set_uv(Vector2(p01.x / 12.0, p01.z / 12.0))
             surface.add_vertex(p01)
+            surface.set_uv(Vector2(p11.x / 12.0, p11.z / 12.0))
             surface.add_vertex(p11)
 
     surface.generate_normals()
@@ -111,9 +119,23 @@ func create_ground():
     terrain.name = "RealisticTerrain"
     terrain.mesh = terrain_mesh
 
+    var grass_noise := FastNoiseLite.new()
+    grass_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    grass_noise.frequency = 0.08
+    grass_noise.fractal_octaves = 5
+    grass_noise.fractal_gain = 0.55
+
+    var grass_texture := NoiseTexture2D.new()
+    grass_texture.noise = grass_noise
+    grass_texture.width = 512
+    grass_texture.height = 512
+    grass_texture.seamless = true
+
     var material := StandardMaterial3D.new()
-    material.albedo_color = Color(0.30, 0.39, 0.24)
+    material.albedo_color = Color(0.55, 0.72, 0.48)
+    material.albedo_texture = grass_texture
     material.roughness = 1.0
+    material.metallic = 0.0
     terrain.material_override = material
 
     add_child(terrain)
@@ -232,3 +254,163 @@ func create_day_night():
     day_night.name = "DayNight"
     day_night.set_script(day_night_script)
     add_child(day_night)
+
+
+func create_vegetation():
+    var vegetation_rng := RandomNumberGenerator.new()
+    vegetation_rng.seed = 20261211
+
+    var grass_material := StandardMaterial3D.new()
+    grass_material.albedo_color = Color(0.25, 0.48, 0.16)
+    grass_material.roughness = 1.0
+
+    var bush_material := StandardMaterial3D.new()
+    bush_material.albedo_color = Color(0.12, 0.30, 0.10)
+    bush_material.roughness = 1.0
+
+    var grass_mesh := SphereMesh.new()
+    grass_mesh.radius = 0.35
+    grass_mesh.height = 0.7
+    grass_mesh.radial_segments = 5
+    grass_mesh.rings = 2
+
+    var bush_mesh := SphereMesh.new()
+    bush_mesh.radius = 0.8
+    bush_mesh.height = 1.3
+    bush_mesh.radial_segments = 7
+    bush_mesh.rings = 3
+
+    var grass_batch := MultiMesh.new()
+    grass_batch.transform_format = MultiMesh.TRANSFORM_3D
+    grass_batch.mesh = grass_mesh
+    grass_batch.instance_count = 180
+
+    var grass_node := MultiMeshInstance3D.new()
+    grass_node.name = "GrassPatches"
+    grass_node.multimesh = grass_batch
+    grass_node.material_override = grass_material
+    add_child(grass_node)
+
+    var grass_index := 0
+    for i in range(180):
+        var x := vegetation_rng.randf_range(-85.0, 85.0)
+        var z := vegetation_rng.randf_range(-85.0, 85.0)
+
+        if not is_tree_position_clear(x, z):
+            continue
+
+        if terrain_height(x, z) < 0.5:
+            continue
+
+        var position := Vector3(x, terrain_height(x, z) + 0.15, z)
+        var scale_value := vegetation_rng.randf_range(0.6, 1.4)
+
+        grass_batch.set_instance_transform(
+            grass_index,
+            Transform3D(
+                Basis().scaled(Vector3.ONE * scale_value),
+                position
+            )
+        )
+        grass_index += 1
+
+    grass_batch.instance_count = grass_index
+
+    var bush_batch := MultiMesh.new()
+    bush_batch.transform_format = MultiMesh.TRANSFORM_3D
+    bush_batch.mesh = bush_mesh
+    bush_batch.instance_count = 35
+
+    var bush_node := MultiMeshInstance3D.new()
+    bush_node.name = "NaturalBushes"
+    bush_node.multimesh = bush_batch
+    bush_node.material_override = bush_material
+    add_child(bush_node)
+
+    var bush_index := 0
+    for i in range(35):
+        var x := vegetation_rng.randf_range(-85.0, 85.0)
+        var z := vegetation_rng.randf_range(-85.0, 85.0)
+
+        if not is_tree_position_clear(x, z):
+            continue
+
+        var position := Vector3(x, terrain_height(x, z) + 0.4, z)
+        var scale_value := vegetation_rng.randf_range(0.7, 1.3)
+
+        bush_batch.set_instance_transform(
+            bush_index,
+            Transform3D(
+                Basis().scaled(Vector3.ONE * scale_value),
+                position
+            )
+        )
+        bush_index += 1
+
+    bush_batch.instance_count = bush_index
+
+    print("Vegetation: grass patches and bushes generated.")
+
+func create_rocks():
+    var rock_rng := RandomNumberGenerator.new()
+    rock_rng.seed = 20261212
+
+    var rock_material := StandardMaterial3D.new()
+    rock_material.albedo_color = Color(0.34, 0.33, 0.30)
+    rock_material.roughness = 1.0
+
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radius = 1.0
+    rock_mesh.height = 1.6
+    rock_mesh.radial_segments = 8
+    rock_mesh.rings = 5
+
+    var rock_batch := MultiMesh.new()
+    rock_batch.transform_format = MultiMesh.TRANSFORM_3D
+    rock_batch.mesh = rock_mesh
+    rock_batch.instance_count = 45
+
+    var rock_node := MultiMeshInstance3D.new()
+    rock_node.name = "NaturalRockClusters"
+    rock_node.multimesh = rock_batch
+    rock_node.material_override = rock_material
+    add_child(rock_node)
+
+    var rock_index := 0
+
+    for i in range(45):
+        var x := rock_rng.randf_range(-85.0, 85.0)
+        var z := rock_rng.randf_range(-85.0, 85.0)
+
+        if not is_tree_position_clear(x, z):
+            continue
+
+        var y := terrain_height(x, z)
+        if y < 0.8:
+            continue
+
+        var position := Vector3(x, y + 0.35, z)
+        var scale_value := rock_rng.randf_range(0.35, 1.5)
+
+        var rotation := Basis.from_euler(Vector3(
+            rock_rng.randf_range(-0.3, 0.3),
+            rock_rng.randf_range(0.0, TAU),
+            rock_rng.randf_range(-0.3, 0.3)
+        ))
+
+        rock_batch.set_instance_transform(
+            rock_index,
+            Transform3D(
+                rotation.scaled(Vector3(
+                    scale_value * rock_rng.randf_range(0.8, 1.3),
+                    scale_value * rock_rng.randf_range(0.6, 1.0),
+                    scale_value * rock_rng.randf_range(0.8, 1.3)
+                )),
+                position
+            )
+        )
+        rock_index += 1
+
+    rock_batch.instance_count = rock_index
+
+    print("Rocks: ", rock_index, " natural rocks generated.")
