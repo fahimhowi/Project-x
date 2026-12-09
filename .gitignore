@@ -1,0 +1,7 @@
+.godot/
+*.tmp
+
+# Local backups
+scripts-backup/
+*.backup*
+*.before_real_trees

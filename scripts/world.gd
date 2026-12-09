@@ -12,6 +12,10 @@ func _ready():
     create_trees()
     create_player()
 
+    var day_night = Node.new()
+    day_night.set_script(load("res://scripts/day_night.gd"))
+    add_child(day_night)
+
 func make_material(color: Color, roughness := 0.85):
     var mat = StandardMaterial3D.new()
     mat.albedo_color = color
@@ -132,31 +136,21 @@ func create_village():
             )
 
 func create_trees():
-    var trunk_material = make_material(Color(0.3, 0.18, 0.09))
-    var leaf_material = make_material(Color(0.12, 0.32, 0.13))
+    var tree_scene = load("res://assets/models/tree_small_02/tree_small_02.gltf")
+
+    if not tree_scene is PackedScene:
+        push_error("Tree model failed to load!")
+        return
 
     for i in range(12):
         var x = -65.0 + i * 11.0
         var z = 48.0
 
-        var trunk = MeshInstance3D.new()
-        var trunk_mesh = CylinderMesh.new()
-        trunk_mesh.top_radius = 0.18
-        trunk_mesh.bottom_radius = 0.28
-        trunk_mesh.height = 2.5
-        trunk.mesh = trunk_mesh
-        trunk.material_override = trunk_material
-        trunk.position = Vector3(x, 1.25, z)
-        add_child(trunk)
-
-        var leaves = MeshInstance3D.new()
-        var leaf_mesh = SphereMesh.new()
-        leaf_mesh.radius = 1.5
-        leaf_mesh.height = 3.0
-        leaves.mesh = leaf_mesh
-        leaves.material_override = leaf_material
-        leaves.position = Vector3(x, 3.1, z)
-        add_child(leaves)
+        var tree = tree_scene.instantiate()
+        tree.position = Vector3(x, 0.03, z)
+        tree.rotation_degrees.y = float((i * 37) % 360)
+        tree.scale = Vector3.ONE
+        add_child(tree)
 
 func create_player():
     var player_script = load("res://scripts/player.gd")
