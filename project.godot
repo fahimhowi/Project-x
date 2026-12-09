@@ -1,13 +1,16 @@
 config_version=5
 
 [application]
-config/name="PROJECT X"
+config/name="PROJECT-X"
 run/main_scene="res://scenes/main.tscn"
 
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/stretch/mode="canvas_items"
 
 [rendering]
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.45, 0.65, 0.85, 1)
