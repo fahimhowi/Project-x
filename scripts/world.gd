@@ -7,6 +7,7 @@ var building_material: StandardMaterial3D
 
 const TREE_SCENE := preload("res://assets/models/tree_small_02/tree_small_02.gltf")
 const TREE_TARGET := 65
+var terrain_noise := FastNoiseLite.new()
 
 func _ready():
     rng.seed = 20261209
@@ -49,16 +50,74 @@ func create_environment():
     sun.shadow_enabled = true
     add_child(sun)
 
-func create_ground():
-    var ground := MeshInstance3D.new()
-    var mesh := PlaneMesh.new()
-    mesh.size = Vector2(180, 180)
-    ground.mesh = mesh
+func terrain_height(x: float, z: float) -> float:
+    # Keep roads, city, village and player area flat.
+    if abs(x) < 6.0 or abs(z) < 6.0:
+        return 0.0
 
-    ground_material = StandardMaterial3D.new()
-    ground_material.albedo_color = Color(0.22, 0.42, 0.20)
-    ground.material_override = ground_material
-    add_child(ground)
+    if x > -42 and x < 5 and z > -32 and z < 8:
+        return 0.0
+
+    if x > 21 and x < 72 and z > -34 and z < 17:
+        return 0.0
+
+    var distance_from_center := Vector2(x, z).length()
+    var hill_factor: float = clampf((distance_from_center - 48.0) / 35.0, 0.0, 1.0)
+
+    var small_hills := terrain_noise.get_noise_2d(x, z) * 2.4
+    var large_hills := terrain_noise.get_noise_2d(x * 0.35, z * 0.35) * 5.0
+
+    return (small_hills + large_hills) * hill_factor
+
+
+func create_ground():
+    terrain_noise.seed = 20261210
+    terrain_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    terrain_noise.frequency = 0.025
+    terrain_noise.fractal_octaves = 4
+    terrain_noise.fractal_gain = 0.5
+
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+    var segments := 90
+    var step := 2.0
+    var half_size := 90.0
+
+    for z in range(segments):
+        for x in range(segments):
+            var x0 := -half_size + x * step
+            var x1 := x0 + step
+            var z0 := -half_size + z * step
+            var z1 := z0 + step
+
+            var p00 := Vector3(x0, terrain_height(x0, z0), z0)
+            var p10 := Vector3(x1, terrain_height(x1, z0), z0)
+            var p01 := Vector3(x0, terrain_height(x0, z1), z1)
+            var p11 := Vector3(x1, terrain_height(x1, z1), z1)
+
+            surface.add_vertex(p00)
+            surface.add_vertex(p01)
+            surface.add_vertex(p10)
+
+            surface.add_vertex(p10)
+            surface.add_vertex(p01)
+            surface.add_vertex(p11)
+
+    surface.generate_normals()
+
+    var terrain_mesh := surface.commit()
+    var terrain := MeshInstance3D.new()
+    terrain.name = "RealisticTerrain"
+    terrain.mesh = terrain_mesh
+
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.30, 0.39, 0.24)
+    material.roughness = 1.0
+    terrain.material_override = material
+
+    add_child(terrain)
+    terrain.create_trimesh_collision()
 
 func create_roads():
     road_material = StandardMaterial3D.new()
@@ -141,7 +200,7 @@ func create_trees():
             continue
 
         add_child(tree)
-        tree.position = Vector3(x, 0, z)
+        tree.position = Vector3(x, terrain_height(x, z), z)
         tree.rotation.y = rng.randf_range(0.0, TAU)
 
         var scale_value := rng.randf_range(0.85, 1.25)
