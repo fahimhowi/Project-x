@@ -1,0 +1,6 @@
+{
+  "name": "Nova Ultra",
+  "description": "Flagship Android smartphone OS experience with 12GB RAM & 512GB storage simulation, real-time App Store, system apps, full Settings, Developer Options, and a Siri-style personal AI voice assistant powered by Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -5,3 +5,9 @@
 scripts-backup/
 *.backup*
 *.before_real_trees
+
+# NOVA private/local files
+NOVA/app/google-services.json
+NOVA/local.properties
+NOVA/**/build/
+NOVA/.gradle/
